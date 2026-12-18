@@ -1,4 +1,3 @@
-export const dynamic = "force-dynamic";
 
 export async function GET() {
   const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
