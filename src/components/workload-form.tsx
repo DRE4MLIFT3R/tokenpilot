@@ -1,4 +1,5 @@
 "use client";
+import { IntakePanel } from "./intake-panel";
 import { WorkloadRecommendation } from "./workload-recommendation";
 import { loadPrices } from "@/lib/live-pricing";
 
@@ -226,6 +227,11 @@ export default function WorkloadForm() {
   return (
     <div className="space-y-8">
 
+      <IntakePanel providers={PROVIDERS} disabled={!loaded || calculating} apply={lines=>{
+        setRows(lines.map(value=>({id:crypto.randomUUID(),value})));
+        setReport(null);
+        setError("");
+      }}/>
       {/* WORKLOAD FORM */}
       <div className="tp-config">
         <h2>Configure your workload</h2>
