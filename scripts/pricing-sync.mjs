@@ -17,10 +17,6 @@ export function validateFeed(feed, models, previous = {}) {
     const key = provider === "together" ? "togetherai" : provider;
     const remote = feed?.[key]?.models?.[aliases[id] ?? id];
     if (remote) matched++;
-    if (provider === "deepseek") {
-      pinned.push(id);
-      continue;
-    }
     const c = remote?.cost;
     const next = {inputPrice:c?.input, outputPrice:c?.output,
       cacheReadPrice:c?.cache_read, cacheWritePrice:c?.cache_write};
