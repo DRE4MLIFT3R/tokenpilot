@@ -1,4 +1,5 @@
-name: Daily pricing sync
+git commit -m "feat: integrate dynamic pricing and daily synchronization"
+git push -u origin mainname: Daily pricing sync
 on:
   workflow_dispatch:
   schedule:
