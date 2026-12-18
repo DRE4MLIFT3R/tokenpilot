@@ -1,16 +1,21 @@
 import { MODELS as bundledCatalog } from "../data/models";
 
-import { MODEL_PROFILES } from "../data/model-tiers";
+import { qualifies, canCompare, whole } from "./pricing-policy";
 import { calculateCurrentCost } from "./cost-engine";
 import { calculatePricingSavings } from "./optimization-engine";
 import type { WorkloadLine } from "./workload-schema";
 
 export const ROUTING_SHARE = 0.3;
 
-export function calculateRouting(workload: WorkloadLine, priceCatalog = bundledCatalog) {
+export function calculateRouting(
+  workload: WorkloadLine,
+  priceCatalog = bundledCatalog,
+) {
   const current = calculateCurrentCost(workload, priceCatalog);
 
-  const originalModel = priceCatalog.find(entry => entry.id === workload.modelId);
+  const originalModel = priceCatalog.find(
+    (entry) => entry.id === workload.modelId,
+  );
 
   if (
     !originalModel ||
@@ -18,30 +23,27 @@ export function calculateRouting(workload: WorkloadLine, priceCatalog = bundledC
     workload.qualityRequirement === "frontier" ||
     workload.taskType === "agentic" ||
     workload.taskType === "code-generation" ||
-    workload.inputTokens > 100_000 ||
-    workload.outputTokens > 32_000
+    !canCompare(workload) ||
+    !qualifies(originalModel.id, workload)
   ) {
     return null;
   }
 
-  const easyRequests = Math.floor(
-    workload.requestsPerMonth * ROUTING_SHARE
-  );
+  const share = workload.easyRequestShare ?? ROUTING_SHARE;
+  const easyRequests = whole(workload.requestsPerMonth, share);
 
-  if (easyRequests === 0) {
+  if (easyRequests === 0 || easyRequests === workload.requestsPerMonth) {
     return null;
   }
 
-  const complexRequests =
-    workload.requestsPerMonth - easyRequests;
+  const complexRequests = workload.requestsPerMonth - easyRequests;
 
   const originalWorkload: WorkloadLine = {
     ...workload,
     requestsPerMonth: complexRequests,
   };
 
-  const originalCost =
-    calculatePricingSavings(originalWorkload, priceCatalog);
+  const originalCost = calculatePricingSavings(originalWorkload, priceCatalog);
 
   const keepCurrent = calculatePricingSavings(workload, priceCatalog);
 
@@ -50,7 +52,7 @@ export function calculateRouting(workload: WorkloadLine, priceCatalog = bundledC
       (model) =>
         model.category === "small" &&
         model.id !== workload.modelId &&
-        MODEL_PROFILES[model.id] !== undefined
+        qualifies(model.id, workload),
     )
 
     .map((model) => {
@@ -61,16 +63,13 @@ export function calculateRouting(workload: WorkloadLine, priceCatalog = bundledC
         requestsPerMonth: easyRequests,
       };
 
-      const easyCost =
-        calculatePricingSavings(easyWorkload, priceCatalog);
+      const easyCost = calculatePricingSavings(easyWorkload, priceCatalog);
 
       const routedListCost =
-        originalCost.currentMonthlyCost +
-        easyCost.currentMonthlyCost;
+        originalCost.currentMonthlyCost + easyCost.currentMonthlyCost;
 
       const optimizedCost =
-        originalCost.optimizedMonthlyCost +
-        easyCost.optimizedMonthlyCost;
+        originalCost.optimizedMonthlyCost + easyCost.optimizedMonthlyCost;
 
       return {
         currentModel: originalModel.name,
@@ -79,46 +78,39 @@ export function calculateRouting(workload: WorkloadLine, priceCatalog = bundledC
         easyRequests,
         complexRequests,
 
-        routingSavings:
-          current.monthlyCost - routedListCost,
+        routingSavings: current.monthlyCost - routedListCost,
 
-        cacheSavings:
-          originalCost.cacheSavings +
-          easyCost.cacheSavings,
+        cacheSavings: originalCost.cacheSavings + easyCost.cacheSavings,
 
-        batchSavings:
-          originalCost.batchSavings +
-          easyCost.batchSavings,
+        batchSavings: originalCost.batchSavings + easyCost.batchSavings,
 
         optimizedMonthlyCost: optimizedCost,
 
-        monthlySavings:
-          current.monthlyCost - optimizedCost,
+        monthlySavings: current.monthlyCost - optimizedCost,
 
-        annualSavings:
-          (current.monthlyCost - optimizedCost) * 12,
+        annualSavings: (current.monthlyCost - optimizedCost) * 12,
 
         assumption:
-          "30% of requests are assumed to be independently " +
-          "identifiable easy tasks. Validate quality before routing.",
+          `Route ${easyRequests} of ${workload.requestsPerMonth} requests to ${model.name}. ` +
+          (workload.easyRequestShare === undefined
+            ? "30% is an illustrative minority of simple requests. "
+            : "Using your easy-request share. ") +
+          "Both models meet the estimated tier. Validate task separation before routing.",
 
-        warnings: [
-          ...originalCost.warnings,
-          ...easyCost.warnings,
-        ],
+        warnings: [...originalCost.warnings, ...easyCost.warnings],
       };
     })
 
     .filter(
       (result) =>
         result.routingSavings > 0 &&
-        result.optimizedMonthlyCost <
-          keepCurrent.optimizedMonthlyCost
+        result.optimizedMonthlyCost < keepCurrent.optimizedMonthlyCost,
     )
 
     .sort(
       (a, b) =>
-        a.optimizedMonthlyCost - b.optimizedMonthlyCost
+        a.optimizedMonthlyCost - b.optimizedMonthlyCost ||
+        a.routedModelId.localeCompare(b.routedModelId),
     );
 
   return candidates[0] ?? null;

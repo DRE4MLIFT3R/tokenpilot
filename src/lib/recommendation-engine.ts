@@ -1,91 +1,65 @@
 import { MODELS as bundledCatalog } from "../data/models";
-
 import { MODEL_PROFILES } from "../data/model-tiers";
 import { calculateCurrentCost } from "./cost-engine";
 import { calculatePricingSavings } from "./optimization-engine";
+import { canCompare, qualifies, minimumTier } from "./pricing-policy";
 import type { WorkloadLine } from "./workload-schema";
 
-const REQUIRED_TIERS = {
-  frontier: 3,
-  balanced: 2,
-  budget: 1,
-};
-
 export function getModelRecommendations(
-  workload: WorkloadLine, priceCatalog = bundledCatalog
+  workload: WorkloadLine,
+  priceCatalog = bundledCatalog,
 ) {
   const current = calculateCurrentCost(workload, priceCatalog);
-
-  const minimumTier =
-    REQUIRED_TIERS[workload.qualityRequirement];
-
-  // Conservative recommendation limits until detailed
-  // model context and output limits are verified.
   if (
-    workload.inputTokens > 100_000 ||
-    workload.outputTokens > 32_000
-  ) {
+    !canCompare(workload) ||
+    !workload.requestsPerMonth ||
+    !current.monthlyCost
+  )
     return [];
-  }
-
-  const recommendations = priceCatalog
-    .filter((model) => {
-      const profile = MODEL_PROFILES[model.id];
-
-      return (
-        profile !== undefined &&
-        profile.tiers[workload.taskType] >= minimumTier
+  const required = minimumTier[workload.qualityRequirement];
+  return priceCatalog
+    .filter((m) => qualifies(m.id, workload))
+    .map((m) => {
+      const costs = calculatePricingSavings(
+        { ...workload, modelId: m.id, provider: m.provider },
+        priceCatalog,
       );
-    })
-
-    .map((model) => {
-      const candidateWorkload: WorkloadLine = {
-        ...workload,
-        modelId: model.id,
-        provider: model.provider,
-      };
-
-      const baseline =
-        calculateCurrentCost(candidateWorkload, priceCatalog);
-
-      const optimized =
-        calculatePricingSavings(candidateWorkload, priceCatalog);
-
-      const quality =
-        MODEL_PROFILES[model.id].tiers[workload.taskType];
-
+      const profile = MODEL_PROFILES[m.id];
+      const qualityTier = profile.tiers[workload.taskType];
+      const monthlySavings = current.monthlyCost - costs.optimizedMonthlyCost;
+      const tradeOff =
+        m.id === workload.modelId
+          ? "No model migration required."
+          : m.provider !== workload.provider
+            ? "Provider change requires an API and data-policy review."
+            : "Same provider. Check model-specific behavior.";
       return {
-        modelId: model.id,
-        modelName: model.name,
-        provider: model.provider,
-        qualityTier: quality,
-        monthlyCost: baseline.monthlyCost,
-        optimizedMonthlyCost:
-          optimized.optimizedMonthlyCost,
-
-        monthlySavings:
-          current.monthlyCost -
-          optimized.optimizedMonthlyCost,
-
-        annualSavings:
-          (
-            current.monthlyCost -
-            optimized.optimizedMonthlyCost
-          ) * 12,
-
-        source: MODEL_PROFILES[model.id].source,
-
-        reason:
-          `Meets estimated tier ${minimumTier} ` +
-          `requirement for ${workload.taskType}. ` +
-          `Validate using your own prompts before migration.`,
+        modelId: m.id,
+        modelName: m.name,
+        provider: m.provider,
+        qualityTier,
+        monthlyCost: costs.currentMonthlyCost,
+        optimizedMonthlyCost: costs.optimizedMonthlyCost,
+        monthlySavings,
+        annualSavings: monthlySavings * 12,
+        source:
+          bundledCatalog.find((entry) => entry.id === m.id)?.sourceUrl ??
+          profile.source,
+        qualitySource: profile.source,
+        tradeOff,
+        costs,
+        reason: `Estimated tier ${qualityTier} meets the tier ${required} minimum for ${workload.taskType}. ${tradeOff} Test on representative prompts.`,
       };
     })
-
     .sort(
       (a, b) =>
-        a.optimizedMonthlyCost - b.optimizedMonthlyCost
-    );
-
-  return recommendations.slice(0, 3);
+        a.optimizedMonthlyCost - b.optimizedMonthlyCost ||
+        Number(b.modelId === workload.modelId) -
+          Number(a.modelId === workload.modelId) ||
+        b.qualityTier - a.qualityTier ||
+        Number(b.provider === workload.provider) -
+          Number(a.provider === workload.provider) ||
+        a.modelId.localeCompare(b.modelId),
+    )
+    .slice(0, 3);
 }
