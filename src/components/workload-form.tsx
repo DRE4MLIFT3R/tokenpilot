@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 
 import {
   Plus,
-  Trash2,
   ArrowRight,
   TrendingDown,
   Wallet,
@@ -15,7 +14,7 @@ import {
   Info,
 } from "lucide-react";
 
-import { getModelsByProvider } from "@/data/models";
+import { WorkloadEditor } from "./workload-editor";
 
 import type { Provider } from "@/types/model";
 
@@ -49,11 +48,6 @@ const PROVIDERS: Record<Provider, string> = {
   deepseek: "DeepSeek",
   together: "Together AI",
 };
-
-const FIELD =
-  "mt-2 w-full rounded-xl border border-white/10 " +
-  "bg-[#0b1017] px-4 py-3 text-white outline-none " +
-  "transition focus:border-emerald-400";
 
 const STORAGE_KEY = "tokenpilot-workloads";
 
@@ -232,343 +226,30 @@ export default function WorkloadForm() {
     <div className="space-y-8">
 
       {/* WORKLOAD FORM */}
-
-      <div className="rounded-3xl border border-white/10 bg-[#111822] p-5 sm:p-8">
-
-        <div className="mb-8">
-
-          <h2 className="text-2xl font-bold text-white">
-            Configure your workload
-          </h2>
-
-          <p className="mt-2 text-sm text-slate-400">
-            Enter your current API usage to discover
-            potential cost savings.
-          </p>
-
-        </div>
-
-        <form aria-busy={calculating} onSubmit={(event) => {
-            event.preventDefault();
-            calculate();
-          }}
-          className="space-y-6"
-        >
-
+      <div className="tp-config">
+        <h2>Configure your workload</h2>
+        <p>Enter monthly request volume and average tokens per request.</p>
+        <form aria-busy={calculating} onSubmit={event => {
+          event.preventDefault();
+          calculate();
+        }}>
           <fieldset disabled={calculating || !loaded} className="min-w-0 space-y-6">
           {rows.map(({ id, value }, index) => (
-
-            <div
-              key={id}
-              className="rounded-2xl border border-white/10 bg-white/[0.015] p-5 sm:p-6"
-            >
-
-              <div className="mb-6 flex items-center justify-between">
-
-                <h3 className="font-semibold text-white">
-                  Workload {index + 1}
-                </h3>
-
-                <button
-                  type="button"
-                  aria-label={`Remove workload ${index + 1}`}
-                  disabled={rows.length === 1}
-                  onClick={() => removeRow(id)}
-                  className="rounded-lg p-2 text-slate-400 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-25"
-                >
-                  <Trash2 size={18} />
-                </button>
-
-              </div>
-
-              <div className="grid gap-5 md:grid-cols-2">
-
-                {/* PROVIDER */}
-
-                <label className="text-sm text-slate-300">
-
-                  Provider
-
-                  <select
-                    className={FIELD}
-                    value={value.provider}
-                    onChange={(event) => {
-                      const provider =
-                        event.target.value as Provider;
-
-                      const models =
-                        getModelsByProvider(provider);
-
-                      if (!models.length) return;
-
-                      updateRow(id, {
-                        provider,
-                        modelId: models[0].id,
-                      });
-                    }}
-                  >
-
-                    {Object.entries(PROVIDERS).map(
-                      ([key, name]) => (
-                        <option key={key} value={key}>
-                          {name}
-                        </option>
-                      )
-                    )}
-
-                  </select>
-
-                </label>
-
-                {/* MODEL */}
-
-                <label className="text-sm text-slate-300">
-
-                  Current model
-
-                  <select
-                    className={FIELD}
-                    value={value.modelId}
-                    onChange={(event) =>
-                      updateRow(id, {
-                        modelId: event.target.value,
-                      })
-                    }
-                  >
-
-                    {getModelsByProvider(
-                      value.provider
-                    ).map((model) => (
-
-                      <option
-                        key={model.id}
-                        value={model.id}
-                      >
-                        {model.name}
-                      </option>
-
-                    ))}
-
-                  </select>
-
-                </label>
-
-                {/* NUMERIC INPUTS */}
-
-                {([
-                  ["requestsPerMonth", "Monthly requests"],
-                  ["inputTokens", "Input tokens per request"],
-                  ["outputTokens", "Output tokens per request"],
-                ] as const).map(([field, label]) => (
-
-                  <label
-                    key={field}
-                    className="text-sm text-slate-300"
-                  >
-
-                    {label}
-
-                    <input
-                      type="number"
-                      className={FIELD}
-                      min={0}
-                      max={
-                        field === "requestsPerMonth"
-                          ? 1000000000
-                          : 1000000
-                      }
-                      step={1}
-                      required
-                      value={value[field]}
-                      onChange={(event) =>
-                        updateRow(id, {
-                          [field]: Number(
-                            event.target.value
-                          ),
-                        })
-                      }
-                    />
-
-                  </label>
-
-                ))}
-
-                {/* TASK TYPE */}
-
-                <label className="text-sm text-slate-300">
-
-                  Task type
-
-                  <select
-                    className={FIELD}
-                    value={value.taskType}
-                    onChange={(event) =>
-                      updateRow(id, {
-                        taskType:
-                          event.target.value as WorkloadLine["taskType"],
-                      })
-                    }
-                  >
-
-                    <option value="chat">
-                      Chat assistant
-                    </option>
-
-                    <option value="classification">
-                      Classification / Extraction
-                    </option>
-
-                    <option value="summarization">
-                      Summarization
-                    </option>
-
-                    <option value="code-generation">
-                      Code generation
-                    </option>
-
-                    <option value="rag">
-                      RAG / Q&A
-                    </option>
-
-                    <option value="agentic">
-                      Agentic workflows
-                    </option>
-
-                  </select>
-
-                </label>
-
-                {/* QUALITY */}
-
-                <label className="text-sm text-slate-300 md:col-span-2">
-
-                  Quality requirement
-
-                  <select
-                    className={FIELD}
-                    value={value.qualityRequirement}
-                    onChange={(event) =>
-                      updateRow(id, {
-                        qualityRequirement:
-                          event.target.value as WorkloadLine["qualityRequirement"],
-                      })
-                    }
-                  >
-
-                    <option value="frontier">
-                      Must stay frontier
-                    </option>
-
-                    <option value="balanced">
-                      Good enough is fine
-                    </option>
-
-                    <option value="budget">
-                      Cheapest that works
-                    </option>
-
-                  </select>
-
-                </label>
-
-                {/* SLIDERS */}
-
-                {([
-                  [
-                    "repeatedPrefixShare",
-                    "Repeated prompt prefix",
-                    "How much of your input stays identical across requests?",
-                  ],
-                  [
-                    "batchEligibleShare",
-                    "Batch eligible requests",
-                    "How many requests can wait up to 24 hours?",
-                  ],
-                ] as const).map(
-                  ([field, label, description]) => (
-
-                    <label
-                      key={field}
-                      className="text-sm text-slate-300"
-                    >
-
-                      <span className="flex items-center justify-between">
-
-                        {label}
-
-                        <strong className="text-emerald-400">
-                          {Math.round(value[field] * 100)}%
-                        </strong>
-
-                      </span>
-
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={1}
-                        className="mt-5 w-full cursor-pointer accent-emerald-400"
-                        value={Math.round(value[field] * 100)}
-                        onChange={(event) =>
-                          updateRow(id, {
-                            [field]:
-                              Number(event.target.value) /
-                              100,
-                          })
-                        }
-                      />
-
-                      <span className="mt-2 block text-xs text-slate-400">
-                        {description}
-                      </span>
-
-                    </label>
-
-                  )
-                )}
-
-              </div>
-
-            </div>
-
+            <WorkloadEditor key={id} index={index} value={value} providers={PROVIDERS}
+              change={changes=>updateRow(id,changes)}
+              remove={rows.length>1 ? ()=>removeRow(id) : undefined} />
           ))}
-
-          {/* ACTION BUTTONS */}
-
-          <div className="flex flex-wrap gap-3">
-
-            <button
-              type="button"
-              onClick={addRow}
-              disabled={rows.length >= 20}
-              className="flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-white transition hover:bg-white/5 disabled:opacity-40"
-            >
-              <Plus size={18} />
-              Add workload
+          <div className="tp-actions">
+            <button type="button" onClick={addRow} disabled={rows.length>=20}>
+              <Plus size={17}/> Add workload
             </button>
-
-            <button
-              type="submit"
-              className="flex items-center gap-2 rounded-xl bg-emerald-400 px-7 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300"
-            >
-              <Sparkles size={18} />
-              {calculating ? "Loading prices…" : "Calculate savings"}
+            <button type="submit">
+              <Sparkles size={17}/>{calculating ? "Loading prices…" : "Calculate savings"}
             </button>
-
           </div>
-
-        </fieldset>
-      </form>
-
-        {error && (
-          <p
-            role="alert"
-            className="mt-5 rounded-xl border border-red-400/20 bg-red-500/10 p-4 text-red-300"
-          >
-            {error}
-          </p>
-        )}
-
+          </fieldset>
+        </form>
+        {error && <p role="alert">{error}</p>}
       </div>
 
       {/* RESULTS DASHBOARD */}

@@ -12,7 +12,7 @@ export function readPrices(data: unknown) {
   const result = z.object({ rates: z.record(z.string(), z.unknown()) }).safeParse(data);
   const dates: string[] = [];
   const models: ModelPrice[] = MODELS.map(model => {
-    if (!result.success || model.provider === "deepseek") return model;
+    if (!result.success) return model;
     const row = rate.safeParse(result.data.rates[model.id]);
     if (!row.success) return model;
     const { syncedAt, ...prices } = row.data;
@@ -28,7 +28,9 @@ export function readPrices(data: unknown) {
     ? "Models.dev · " + dates.length + "/" + models.length +
       " synced · oldest rate " + new Date(oldest).toLocaleString() +
       (Date.now() - Date.parse(oldest) > 36 * 3600000 ? " · stale" : "") +
-      " · remaining models use catalog rates, including DeepSeek peak pricing."
+       (dates.length < models.length
+  ? " \u00B7 remaining models use catalog fallback rates."
+  : "")
     : "Using bundled prices dated " + PRICING_DATE + ".";
   return { models, status };
 }
