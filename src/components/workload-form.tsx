@@ -1,17 +1,18 @@
 "use client";
+import { WorkloadRecommendation } from "./workload-recommendation";
 import { loadPrices } from "@/lib/live-pricing";
 
 import { useEffect, useState } from "react";
 
 import {
   Plus,
-  ArrowRight,
+  
   TrendingDown,
   Wallet,
   Sparkles,
   ChartColumn,
-  CheckCircle2,
-  Info,
+  
+  
 } from "lucide-react";
 
 import { WorkloadEditor } from "./workload-editor";
@@ -363,253 +364,13 @@ export default function WorkloadForm() {
           </div>
 
           {/* MODEL RECOMMENDATIONS */}
-
           {report.lines.map((line, index) => (
-
-            <div
+            <WorkloadRecommendation
               key={rows[index]?.id ?? index}
-              className="rounded-3xl border border-white/10 bg-[#111822] p-5 sm:p-8"
-            >
-
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-
-                <h3 className="text-xl font-semibold text-white">
-                  Workload {index + 1} recommendation
-                </h3>
-
-                <span className="rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-400">
-
-                  {line.strategy === "switch"
-                    ? "Model switching"
-                    : line.strategy === "route"
-                    ? "Smart routing"
-                    : "Keep current model"}
-
-                </span>
-
-              </div>
-
-              {/* BEFORE AND AFTER */}
-
-              <div className="grid items-center gap-5 md:grid-cols-[1fr_auto_1fr]">
-
-                <div className="rounded-2xl border border-white/10 bg-[#0b1017] p-6">
-
-                  <p className="text-sm text-slate-400">
-                    Current model
-                  </p>
-
-                  <h4 className="mt-3 text-xl font-semibold text-white">
-                    {line.currentModel}
-                  </h4>
-
-                  <p className="mt-3 text-2xl font-bold text-slate-300">
-                    {currency(line.currentMonthlyCost)}
-                  </p>
-
-                  <p className="mt-1 text-xs text-slate-400">
-                    Per month
-                  </p>
-
-                </div>
-
-                <ArrowRight
-                  size={26}
-                  className="mx-auto rotate-90 text-emerald-400 md:rotate-0"
-                />
-
-                <div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/5 p-6">
-
-                  <div className="flex items-center gap-2 text-sm text-emerald-400">
-
-                    <CheckCircle2 size={16} />
-                    Recommended model
-
-                  </div>
-
-                  <h4 className="mt-3 text-xl font-semibold text-emerald-400">
-                    {line.recommendedModel}
-                  </h4>
-
-                  <p className="mt-3 text-2xl font-bold text-emerald-400">
-                    {currency(line.optimizedMonthlyCost)}
-                  </p>
-
-                  <p className="mt-1 text-xs text-slate-400">
-                    Estimated per month
-                  </p>
-
-                </div>
-
-              </div>
-
-              {/* REASON */}
-
-              <div className="mt-5 rounded-xl bg-white/[0.03] p-4">
-
-                <div className="flex items-center gap-2 font-medium text-white">
-                  <Info size={17} />
-                  Why this recommendation?
-                </div>
-
-                <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                  {line.reason}
-                </p>
-
-              </div>
-
-              <div className="mt-5 flex flex-wrap justify-between gap-3">
-
-                <p className="text-slate-400">
-                  Estimated monthly savings
-                </p>
-
-                <p className="font-semibold text-emerald-400">
-                  {currency(line.monthlySavings)}
-                </p>
-
-              </div>
-
-              {/* TOP THREE MODELS */}
-
-              <div className="mt-8 border-t border-white/10 pt-6">
-
-                <h4 className="mb-4 text-lg font-semibold text-white">
-                  Top model options
-                </h4>
-
-                {line.recommendations.length > 0 ? (
-
-                  <div className="overflow-x-auto">
-
-                    <table className="w-full min-w-[650px] text-left text-sm">
-
-                      <thead>
-
-                        <tr className="border-b border-white/10 text-slate-400">
-
-                          <th className="py-4 pr-4 font-medium">
-                            Model
-                          </th>
-
-                          <th className="py-4 pr-4 font-medium">
-                            Provider
-                          </th>
-
-                          <th className="py-4 pr-4 font-medium">
-                            Quality tier
-                          </th>
-
-                          <th className="py-4 pr-4 font-medium">
-                            Monthly cost
-                          </th>
-
-                          <th className="py-4 font-medium">
-                            Source
-                          </th>
-
-                        </tr>
-
-                      </thead>
-
-                      <tbody>
-
-                        {line.recommendations.map(
-                          (model) => (
-
-                            <tr
-                              key={model.modelId}
-                              className="border-b border-white/5 transition hover:bg-white/[0.03]"
-                            >
-
-                              <td className="py-4 pr-4 font-medium text-white">
-                                {model.modelName}
-                              </td>
-
-                              <td className="py-4 pr-4 text-slate-300">
-                                {PROVIDERS[model.provider]}
-                              </td>
-
-                              <td className="py-4 pr-4">
-
-                                <span className="rounded-lg bg-blue-400/10 px-3 py-1 text-xs text-blue-300">
-
-                                  {model.qualityTier === 3
-                                    ? "Frontier"
-                                    : model.qualityTier === 2
-                                    ? "Balanced"
-                                    : "Basic"}
-
-                                </span>
-
-                              </td>
-
-                              <td className="py-4 pr-4 font-semibold text-emerald-400">
-                                {currency(
-                                  model.optimizedMonthlyCost
-                                )}
-                              </td>
-
-                              <td className="py-4">
-
-                                <a
-                                  href={model.source}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-blue-400 hover:underline"
-                                >
-                                  View source
-                                </a>
-
-                              </td>
-
-                            </tr>
-
-                          )
-                        )}
-
-                      </tbody>
-
-                    </table>
-
-                  </div>
-
-                ) : (
-
-                  <p className="text-sm text-slate-400">
-                    No verified alternative is available
-                    for this workload size.
-                  </p>
-
-                )}
-
-              </div>
-
-              {/* PROVIDER WARNINGS */}
-
-              {line.warnings.length > 0 && (
-
-                <div className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4">
-
-                  {Array.from(new Set(line.warnings)).map(
-                    (warning) => (
-
-                      <p
-                        key={warning}
-                        className="text-sm text-amber-300"
-                      >
-                        {warning}
-                      </p>
-
-                    )
-                  )}
-
-                </div>
-
-              )}
-
-            </div>
-
+              line={line}
+              index={index}
+              providers={PROVIDERS}
+            />
           ))}
 
           {/* SAVINGS BREAKDOWN CHART */}
