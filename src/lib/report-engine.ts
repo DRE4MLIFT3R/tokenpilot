@@ -1,3 +1,4 @@
+import { MODELS as bundledCatalog } from "../data/models";
 import { calculateCurrentCost } from "./cost-engine";
 import {
   calculatePricingSavings,
@@ -12,7 +13,7 @@ import {
   type WorkloadLine,
 } from "./workload-schema";
 
-import { getModelById } from "../data/models";
+
 
 interface SavingsBreakdown {
   modelSwitch: number;
@@ -30,15 +31,15 @@ interface Plan {
   warnings: string[];
 }
 
-export function analyzeWorkload(workload: WorkloadLine) {
-  const current = calculateCurrentCost(workload);
+export function analyzeWorkload(workload: WorkloadLine, priceCatalog = bundledCatalog) {
+  const current = calculateCurrentCost(workload, priceCatalog);
 
-  const existing = calculatePricingSavings(workload);
+  const existing = calculatePricingSavings(workload, priceCatalog);
 
   const recommendations =
-    getModelRecommendations(workload);
+    getModelRecommendations(workload, priceCatalog);
 
-  const routing = calculateRouting(workload);
+  const routing = calculateRouting(workload, priceCatalog);
 
   const plans: Plan[] = [
     {
@@ -70,7 +71,7 @@ export function analyzeWorkload(workload: WorkloadLine) {
       continue;
     }
 
-    const model = getModelById(recommendation.modelId);
+    const model = priceCatalog.find(entry => entry.id === recommendation.modelId);
 
     if (!model) {
       continue;
@@ -83,7 +84,7 @@ export function analyzeWorkload(workload: WorkloadLine) {
     };
 
     const optimized =
-      calculatePricingSavings(candidate);
+      calculatePricingSavings(candidate, priceCatalog);
 
     plans.push({
       strategy: "switch",
@@ -166,11 +167,11 @@ export function analyzeWorkload(workload: WorkloadLine) {
 }
 
 export function generateReport(
-  workloads: WorkloadLine[]
+  workloads: WorkloadLine[], priceCatalog = bundledCatalog
 ) {
   const validated = workloadSchema.parse(workloads);
 
-  const lines = validated.map(analyzeWorkload);
+  const lines = validated.map(item => analyzeWorkload(item, priceCatalog));
 
   const sum = (
     field: (line: (typeof lines)[number]) => number

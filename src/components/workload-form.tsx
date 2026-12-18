@@ -1,4 +1,5 @@
 "use client";
+import { loadPrices } from "@/lib/live-pricing";
 
 import { useEffect, useState } from "react";
 
@@ -82,6 +83,8 @@ export default function WorkloadForm() {
     useState<OptimizationReport | null>(null);
 
   const [error, setError] = useState("");
+  const [priceStatus, setPriceStatus] = useState("");
+  const [calculating, setCalculating] = useState(false);
 
   // Restore saved workloads
 
@@ -177,7 +180,9 @@ export default function WorkloadForm() {
     setError("");
   }
 
-  function calculate() {
+  async function calculate() {
+    if (calculating) return;
+    setCalculating(true);
     try {
       const workloads = rows.map((row) => row.value);
 
@@ -193,7 +198,9 @@ export default function WorkloadForm() {
         return;
       }
 
-      const result = generateReport(validation.data);
+      const snapshot = await loadPrices();
+      const result = generateReport(validation.data, snapshot.models);
+      setPriceStatus(snapshot.status);
 
       setReport(result);
       setError("");
@@ -216,6 +223,8 @@ export default function WorkloadForm() {
       );
 
       setReport(null);
+    } finally {
+      setCalculating(false);
     }
   }
 
@@ -239,14 +248,14 @@ export default function WorkloadForm() {
 
         </div>
 
-        <form
-          onSubmit={(event) => {
+        <form aria-busy={calculating} onSubmit={(event) => {
             event.preventDefault();
             calculate();
           }}
           className="space-y-6"
         >
 
+          <fieldset disabled={calculating || !loaded} className="min-w-0 space-y-6">
           {rows.map(({ id, value }, index) => (
 
             <div
@@ -543,12 +552,13 @@ export default function WorkloadForm() {
               className="flex items-center gap-2 rounded-xl bg-emerald-400 px-7 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300"
             >
               <Sparkles size={18} />
-              Calculate savings
+              {calculating ? "Loading prices…" : "Calculate savings"}
             </button>
 
           </div>
 
-        </form>
+        </fieldset>
+      </form>
 
         {error && (
           <p
@@ -576,8 +586,8 @@ export default function WorkloadForm() {
             <div>
 
               <h2 className="text-3xl font-bold text-white">
-                Your optimization report
-              </h2>
+                Your optimization report</h2>
+              <p className="mt-2 text-sm text-slate-300">{priceStatus}</p>
 
               <p className="mt-2 text-sm text-slate-400">
                 Based on {report.lines.length} workload

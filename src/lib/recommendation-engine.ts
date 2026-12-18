@@ -1,4 +1,5 @@
-import { MODELS } from "../data/models";
+import { MODELS as bundledCatalog } from "../data/models";
+
 import { MODEL_PROFILES } from "../data/model-tiers";
 import { calculateCurrentCost } from "./cost-engine";
 import { calculatePricingSavings } from "./optimization-engine";
@@ -11,9 +12,9 @@ const REQUIRED_TIERS = {
 };
 
 export function getModelRecommendations(
-  workload: WorkloadLine
+  workload: WorkloadLine, priceCatalog = bundledCatalog
 ) {
-  const current = calculateCurrentCost(workload);
+  const current = calculateCurrentCost(workload, priceCatalog);
 
   const minimumTier =
     REQUIRED_TIERS[workload.qualityRequirement];
@@ -27,7 +28,7 @@ export function getModelRecommendations(
     return [];
   }
 
-  const recommendations = MODELS
+  const recommendations = priceCatalog
     .filter((model) => {
       const profile = MODEL_PROFILES[model.id];
 
@@ -45,10 +46,10 @@ export function getModelRecommendations(
       };
 
       const baseline =
-        calculateCurrentCost(candidateWorkload);
+        calculateCurrentCost(candidateWorkload, priceCatalog);
 
       const optimized =
-        calculatePricingSavings(candidateWorkload);
+        calculatePricingSavings(candidateWorkload, priceCatalog);
 
       const quality =
         MODEL_PROFILES[model.id].tiers[workload.taskType];

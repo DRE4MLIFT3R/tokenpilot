@@ -1,4 +1,5 @@
-import { getModelById } from "../data/models";
+import { MODELS as bundledCatalog } from "../data/models";
+
 
 import {
   workloadLineSchema,
@@ -8,10 +9,10 @@ import {
 
 const TOKENS_PER_MILLION = 1_000_000;
 
-export function calculateCurrentCost(workload: WorkloadLine) {
+export function calculateCurrentCost(workload: WorkloadLine, priceCatalog = bundledCatalog) {
   const validated = workloadLineSchema.parse(workload);
 
-  const model = getModelById(validated.modelId);
+  const model = priceCatalog.find(entry => entry.id === validated.modelId);
 
   if (!model) {
     throw new Error("Model not found");
@@ -60,10 +61,10 @@ export function calculateCurrentCost(workload: WorkloadLine) {
   };
 }
 
-export function calculateTotalCost(workloads: WorkloadLine[]) {
+export function calculateTotalCost(workloads: WorkloadLine[], priceCatalog = bundledCatalog) {
   const validated = workloadSchema.parse(workloads);
 
-  const breakdown = validated.map(calculateCurrentCost);
+  const breakdown = validated.map(item => calculateCurrentCost(item, priceCatalog));
 
   const monthlyCost = breakdown.reduce(
     (total, item) => total + item.monthlyCost,

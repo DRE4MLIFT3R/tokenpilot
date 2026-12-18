@@ -1,4 +1,5 @@
-import { getModelById } from "../data/models";
+import { MODELS as bundledCatalog } from "../data/models";
+
 import { calculateCurrentCost } from "./cost-engine";
 import type { WorkloadLine } from "./workload-schema";
 
@@ -20,10 +21,10 @@ const CACHE_MINIMUM: Record<string, number> = {
 };
 
 export function calculatePricingSavings(
-  workload: WorkloadLine
+  workload: WorkloadLine, priceCatalog = bundledCatalog
 ) {
-  const current = calculateCurrentCost(workload);
-  const model = getModelById(workload.modelId);
+  const current = calculateCurrentCost(workload, priceCatalog);
+  const model = priceCatalog.find(entry => entry.id === workload.modelId);
 
   if (!model) {
     throw new Error("Model not found");

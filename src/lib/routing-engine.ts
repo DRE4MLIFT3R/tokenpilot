@@ -1,4 +1,5 @@
-import { MODELS, getModelById } from "../data/models";
+import { MODELS as bundledCatalog } from "../data/models";
+
 import { MODEL_PROFILES } from "../data/model-tiers";
 import { calculateCurrentCost } from "./cost-engine";
 import { calculatePricingSavings } from "./optimization-engine";
@@ -6,10 +7,10 @@ import type { WorkloadLine } from "./workload-schema";
 
 export const ROUTING_SHARE = 0.3;
 
-export function calculateRouting(workload: WorkloadLine) {
-  const current = calculateCurrentCost(workload);
+export function calculateRouting(workload: WorkloadLine, priceCatalog = bundledCatalog) {
+  const current = calculateCurrentCost(workload, priceCatalog);
 
-  const originalModel = getModelById(workload.modelId);
+  const originalModel = priceCatalog.find(entry => entry.id === workload.modelId);
 
   if (
     !originalModel ||
@@ -40,11 +41,11 @@ export function calculateRouting(workload: WorkloadLine) {
   };
 
   const originalCost =
-    calculatePricingSavings(originalWorkload);
+    calculatePricingSavings(originalWorkload, priceCatalog);
 
-  const keepCurrent = calculatePricingSavings(workload);
+  const keepCurrent = calculatePricingSavings(workload, priceCatalog);
 
-  const candidates = MODELS
+  const candidates = priceCatalog
     .filter(
       (model) =>
         model.category === "small" &&
@@ -61,7 +62,7 @@ export function calculateRouting(workload: WorkloadLine) {
       };
 
       const easyCost =
-        calculatePricingSavings(easyWorkload);
+        calculatePricingSavings(easyWorkload, priceCatalog);
 
       const routedListCost =
         originalCost.currentMonthlyCost +
