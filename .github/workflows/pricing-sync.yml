@@ -1,23 +1,29 @@
-git commit -m "feat: integrate dynamic pricing and daily synchronization"
-git push -u origin mainname: Daily pricing sync
+name: Daily pricing sync
+
 on:
   workflow_dispatch:
   schedule:
     - cron: "17 2 * * *"
+
 permissions:
   contents: read
+
 concurrency: tokenpilot-pricing
+
 jobs:
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+
       - run: node scripts/pricing-sync.mjs
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
