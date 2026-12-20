@@ -1,4 +1,4 @@
-import { vi, it, expect, afterEach } from "vitest";
+﻿import { vi, it, expect, afterEach } from "vitest";
 import { POST } from "../src/app/api/intake/route";
 import { reserveAIRequest } from "../src/lib/security/ai-guard";
 vi.mock("../src/lib/security/ai-guard", () => ({ reserveAIRequest: vi.fn() }));
@@ -83,3 +83,94 @@ it("routes validated results for review", async () => {
   expect(await (await call()).json()).toEqual({ success: true, data });
   expect(reserveAIRequest).toHaveBeenCalledWith("127.0.0.1", 100);
 });
+
+it("blocks requests when global budget is exhausted", async () => {
+  setup();
+
+  vi.mocked(reserveAIRequest).mockResolvedValue({
+    allowed: false,
+    reason: "GLOBAL_BUDGET_LIMIT",
+  });
+
+  expect((await call()).status).toBe(429);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("falls back when provider quota is exhausted", async () => {
+  setup();
+
+  vi.mocked(reserveAIRequest).mockResolvedValue({
+    allowed: true,
+    reason: "OK",
+  });
+
+  vi.mocked(fetch).mockResolvedValue(
+    new Response(null, { status: 429 })
+  );
+
+  const response = await call();
+  const result = await response.json();
+
+  expect(response.status).toBe(429);
+  expect(result.success).toBe(false);
+  expect(result.fallback).toBe("manual");
+});
+
+it("rejects truncated provider responses", async () => {
+  setup();
+
+  vi.mocked(reserveAIRequest).mockResolvedValue({
+    allowed: true,
+    reason: "OK",
+  });
+
+  vi.mocked(fetch).mockResolvedValue(
+    Response.json({
+      choices: [{
+        finish_reason: "length",
+        message: { content: "{}" },
+      }],
+    })
+  );
+
+  const response = await call();
+
+  expect(response.ok).toBe(false);
+  expect((await response.json()).fallback).toBe("manual");
+});
+
+it("rejects malformed provider output", async () => {
+  setup();
+
+  vi.mocked(reserveAIRequest).mockResolvedValue({
+    allowed: true,
+    reason: "OK",
+  });
+
+  vi.mocked(fetch).mockResolvedValue(
+    Response.json({
+      choices: [{
+        finish_reason: "stop",
+        message: { content: "Invalid JSON" },
+      }],
+    })
+  );
+
+  const response = await call();
+
+  expect(response.status).toBe(422);
+  expect((await response.json()).fallback).toBe("manual");
+});
+
+it("blocks requests when security checks fail", async () => {
+  setup();
+
+  vi.mocked(reserveAIRequest).mockResolvedValue({
+    allowed: false,
+    reason: "UNAVAILABLE",
+  });
+
+  expect((await call()).status).toBe(503);
+  expect(fetch).not.toHaveBeenCalled();
+});
+

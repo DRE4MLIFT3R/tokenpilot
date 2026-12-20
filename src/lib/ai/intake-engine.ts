@@ -12,6 +12,13 @@ import {
   buildIntakeUserPrompt,
 } from "./prompts";
 
+export class ProviderRequestError extends Error {
+  constructor(public readonly status: number) {
+    super("Cloud provider request failed.");
+    this.name = "ProviderRequestError";
+  }
+}
+
 const AI_TIMEOUT_MS = 20_000;
 const MAX_RESPONSE_CHARS = 100_000;
 
@@ -30,6 +37,7 @@ export type IntakeResult =
         | "INVALID_OUTPUT"
         | "INCOMPLETE_WORKLOAD"
         | "TIMEOUT"
+        | "PROVIDER_RATE_LIMIT"
         | "PROVIDER_ERROR";
       message: string;
       fallback: "manual";
@@ -125,7 +133,8 @@ export async function extractWorkload(
       model: provider.model,
       latencyMs: Math.round(performance.now() - start),
     };
-  } catch {
+  } catch (error) {
+    // Handle AI request timeout.
     if (controller.signal.aborted) {
       return {
         success: false,
@@ -135,6 +144,20 @@ export async function extractWorkload(
       };
     }
 
+    // Handle provider rate limits.
+    if (
+      error instanceof ProviderRequestError &&
+      error.status === 429
+    ) {
+      return {
+        success: false,
+        code: "PROVIDER_RATE_LIMIT",
+        message: "AI usage limit reached. Try again later.",
+        fallback: "manual",
+      };
+    }
+
+    // Handle other provider failures.
     return {
       success: false,
       code: "PROVIDER_ERROR",
