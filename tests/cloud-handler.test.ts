@@ -174,3 +174,25 @@ it("blocks requests when security checks fail", async () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
+
+it("handles provider authentication failure safely", async () => {
+  setup();
+
+  vi.mocked(reserveAIRequest).mockResolvedValue({
+    allowed: true,
+    reason: "OK",
+  });
+
+  vi.mocked(fetch).mockResolvedValue(
+    new Response(null, { status: 401 })
+  );
+
+  const response = await call();
+  const result = await response.json();
+
+  expect(response.status).toBe(503);
+  expect(result.success).toBe(false);
+  expect(result.fallback).toBe("manual");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
