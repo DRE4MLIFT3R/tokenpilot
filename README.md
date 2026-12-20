@@ -45,3 +45,11 @@ All savings are estimates. Model quality classifications are heuristic. Verify a
 ## Secret handling
 
 Credentials belong in private server configuration. Never commit `.env.local`, Supabase privileged keys, or AI keys. This source archive deliberately excludes credentials, Git history, dependencies and generated build files.
+
+## Public report links
+
+After calculating, select **Create public link** to publish an immutable estimate with a rich social preview. The server recalculates the planning prices before saving. Public snapshots contain workload settings and calculated results, not identity fields or raw prompt descriptions.
+
+Run `supabase/migrations/002_public_reports.sql` once in the existing Supabase SQL Editor to enable sharing. The existing server-side Supabase and IP hashing variables are reused. On the deployed site, set `SITE_URL` to its canonical HTTPS origin when not using the automatically detected Vercel production URL. Never put privileged keys in public environment variables.
+
+Links expire after 30 days. Report writes are limited to 10 per hashed visitor and 100 overall per UTC day. Limits, storage failures and missing configuration do not prevent local cost calculation. Sharing makes workload volumes public to anyone with the URL; don't publish confidential workload data. See `REPORT_SHARING.md` for details.

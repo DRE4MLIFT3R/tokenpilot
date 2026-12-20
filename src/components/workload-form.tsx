@@ -1,5 +1,6 @@
 "use client";
 import { IntakePanel } from "./intake-panel";
+import { ReportShare } from "./report-share";
 import { WorkloadRecommendation } from "./workload-recommendation";
 import { loadPrices } from "@/lib/live-pricing";
 
@@ -82,6 +83,7 @@ export default function WorkloadForm() {
     useState<OptimizationReport | null>(null);
 
   const [error, setError] = useState("");
+  const [reportRevision, setReportRevision] = useState(0);
   const [priceStatus, setPriceStatus] = useState("");
   const [calculating, setCalculating] = useState(false);
 
@@ -198,6 +200,7 @@ export default function WorkloadForm() {
       setPriceStatus(snapshot.status);
 
       setReport(result);
+      setReportRevision((value) => value + 1);
       setError("");
 
       window.requestAnimationFrame(() => {
@@ -367,6 +370,8 @@ export default function WorkloadForm() {
             </div>
 
           </div>
+
+          <ReportShare key={reportRevision} workloads={rows.map((row) => row.value)} />
 
           {/* MODEL RECOMMENDATIONS */}
           {report.lines.map((line, index) => (
