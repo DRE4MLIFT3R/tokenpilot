@@ -5,6 +5,8 @@ import { mixPrices } from "../src/lib/price-review";
 import type { WorkloadLine } from "../src/lib/workload-schema";
 import { GET } from "../src/app/api/pricing/route";
 
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
+
 const now = Date.parse("2026-12-19T12:00:00Z");
 const w: WorkloadLine = {
   modelId: "gpt-6.2-sol",

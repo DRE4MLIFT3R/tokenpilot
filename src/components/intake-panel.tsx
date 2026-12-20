@@ -6,32 +6,10 @@ import {
   validateIntakeResponse,
   type IntakeResponse,
 } from "../lib/ai/intake-schema";
-import { workloadSchema, type WorkloadLine } from "../lib/workload-schema";
+import type { WorkloadLine } from "../lib/workload-schema";
+import { validateWorkloadDraft } from "../lib/workload-review";
+import { intakeExample } from "../lib/ai/intake-examples";
 import type { Provider } from "../types/model";
-const sample = {
-  workloads: [
-    {
-      workload: {
-        provider: "openai",
-        modelId: "gpt-6.2-sol",
-        requestsPerMonth: 40000,
-        inputTokens: 2000,
-        outputTokens: 500,
-        taskType: "chat",
-        qualityRequirement: "balanced",
-        repeatedPrefixShare: 0,
-        batchEligibleShare: 0,
-      },
-      inferredFields: [
-        "qualityRequirement",
-        "repeatedPrefixShare",
-        "batchEligibleShare",
-      ],
-      assumptions: ["Balanced quality, no caching or batch traffic assumed."],
-    },
-  ],
-  warnings: [],
-};
 type Props = {
   providers: Record<Provider, string>;
   disabled: boolean;
@@ -45,6 +23,7 @@ export function IntakePanel({ providers, disabled, apply }: Props) {
   function review(data: unknown, example = false) {
     const parsed = validateIntakeResponse(data);
     if (!parsed.success || !parsed.data.workloads.length) {
+      set(null);
       say(
         "No usable workloads. Check the model and token counts or enter them below.",
       );
@@ -53,7 +32,7 @@ export function IntakePanel({ providers, disabled, apply }: Props) {
     set(parsed.data);
     say(
       example
-        ? "Example only · 40,000 GPT-6.2 Sol support chats per month with 2,000 input and 500 output tokens each."
+        ? "Example only · no AI request was made. Review the workloads before applying."
         : "Review each workload before replacing the form below.",
     );
   }
@@ -122,15 +101,23 @@ export function IntakePanel({ providers, disabled, apply }: Props) {
         <button
           type="button"
           className="text-emerald-300 underline"
-          onClick={() => review(sample, true)}
+          onClick={() => review(intakeExample(), true)}
         >
           Preview example
+        </button>
+        <button
+          type="button"
+          className="text-emerald-300 underline"
+          onClick={() => review(intakeExample("multiple"), true)}
+        >
+          Preview multiple workloads
         </button>
         <span className="ml-auto text-xs">{description.length}/4000</span>
       </div>
       <p role="status">{message}</p>
       {draft && (
         <>
+          <h3 className="text-base font-semibold">Review draft ({draft.workloads.length})</h3>
           {draft.warnings.map((w, i) => (
             <p className="text-amber-200" key={i}>
               {w}
@@ -167,14 +154,14 @@ export function IntakePanel({ providers, disabled, apply }: Props) {
               type="button"
               className="rounded-xl bg-emerald-300 px-5 py-3 font-semibold text-slate-950"
               onClick={() => {
-                const lines = workloadSchema.safeParse(
+                const lines = validateWorkloadDraft(
                   draft.workloads.map((l) => l.workload),
                 );
                 if (!lines.success) {
-                  say("Check the draft values.");
+                  say(lines.message);
                   return;
                 }
-                apply(lines.data);
+                apply(lines.workloads);
                 set(null);
                 say("Form updated. Select Calculate savings below when ready.");
               }}

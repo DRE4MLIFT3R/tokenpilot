@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -13,6 +14,7 @@ import {
 import { getModelsByProvider } from "@/data/models";
 import type { WorkloadLine } from "@/lib/workload-schema";
 import type { Provider } from "@/types/model";
+import { percentageOptions, percentageLabel } from "@/lib/workload-review";
 import "./workload-editor.css";
 
 const compact = new Intl.NumberFormat("en-US", {
@@ -33,8 +35,10 @@ export function WorkloadEditor({
   change,
   remove,
 }: Props) {
-  const input = v.requestsPerMonth * v.inputTokens;
-  const output = v.requestsPerMonth * v.outputTokens;
+  const qualityGroup = useId();
+  const validNumbers = [v.requestsPerMonth, v.inputTokens, v.outputTokens].every((n) => Number.isFinite(n) && n >= 0);
+  const input = validNumbers ? v.requestsPerMonth * v.inputTokens : 0;
+  const output = validNumbers ? v.requestsPerMonth * v.outputTokens : 0;
   const total = input + output;
   const share = total ? (input / total) * 100 : 0;
   const models = getModelsByProvider(v.provider);
@@ -143,9 +147,9 @@ export function WorkloadEditor({
                     max={k === "requestsPerMonth" ? 1e9 : 1e6}
                     step={1}
                     inputMode="numeric"
-                    value={v[k]}
+                    value={Number.isFinite(v[k]) ? v[k] : ""}
                     placeholder="0"
-                    onChange={(e) => change({ [k]: Number(e.target.value) })}
+                    onChange={(e) => change({ [k]: e.currentTarget.valueAsNumber })}
                     onFocus={(e) => e.target.select()}
                   />
                   <small aria-hidden="true">
@@ -162,7 +166,7 @@ export function WorkloadEditor({
                 <label key={key}>
                   <input
                     type="radio"
-                    name={`quality-${index}`}
+                    name={qualityGroup}
                     value={key}
                     checked={v.qualityRequirement === key}
                     onChange={() => change({ qualityRequirement: key })}
@@ -196,10 +200,10 @@ export function WorkloadEditor({
                     }
                   >
                     <option value="quoted">Use quoted rate</option>
-                    {[0, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100].map(
+                    {percentageOptions(v.deepseekPeakShare, [0, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100]).map(
                       (p) => (
-                        <option key={p} value={p / 100}>
-                          {p}% peak
+                        <option key={p} value={p}>
+                          {percentageLabel(p)} peak
                         </option>
                       ),
                     )}
@@ -216,9 +220,9 @@ export function WorkloadEditor({
                       change({ easyRequestShare: Number(e.target.value) })
                     }
                   >
-                    {[0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((p) => (
-                      <option key={p} value={p / 100}>
-                        {p === 0 ? "Disable routing" : p + "% easy"}
+                    {percentageOptions(v.easyRequestShare, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]).map((p) => (
+                      <option key={p} value={p}>
+                        {p === 0 ? "Disable routing" : percentageLabel(p) + " easy"}
                       </option>
                     ))}
                   </select>
@@ -241,8 +245,8 @@ export function WorkloadEditor({
           <div className="tp-overview">
             <div>
               <h4>Monthly tokens</h4>
-              <strong title={total.toLocaleString("en-US")}>
-                {compact.format(total)}
+              <strong title={validNumbers ? total.toLocaleString("en-US") : "Enter valid usage values"}>
+                {validNumbers ? compact.format(total) : "—"}
               </strong>
             </div>
             <div
@@ -258,11 +262,11 @@ export function WorkloadEditor({
           <div className="tp-split">
             <span>
               <ArrowDownLeft size={15} />
-              Input <b>{compact.format(input)}</b>
+              Input <b>{validNumbers ? compact.format(input) : "—"}</b>
             </span>
             <span>
               <ArrowUpRight size={15} />
-              Output <b>{compact.format(output)}</b>
+              Output <b>{validNumbers ? compact.format(output) : "—"}</b>
             </span>
           </div>
           {(

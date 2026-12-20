@@ -1,4 +1,8 @@
+import { connection } from "next/server";
+
 export async function GET() {
+  // Avoid prerendering an empty snapshot when credentials are supplied only at runtime.
+  await connection();
   const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   const fallback = (reason: string) =>

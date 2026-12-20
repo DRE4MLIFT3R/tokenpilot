@@ -3,7 +3,8 @@ import { IntakePanel } from "./intake-panel";
 import { WorkloadRecommendation } from "./workload-recommendation";
 import { loadPrices } from "@/lib/live-pricing";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { validateWorkloadDraft } from "@/lib/workload-review";
 
 import {
   Plus,
@@ -74,6 +75,8 @@ export default function WorkloadForm() {
   ]);
 
   const [loaded, setLoaded] = useState(false);
+  const nextRowId = useRef(0);
+  const newRowId = () => `row-${++nextRowId.current}`;
 
   const [report, setReport] =
     useState<OptimizationReport | null>(null);
@@ -119,10 +122,8 @@ export default function WorkloadForm() {
     if (!loaded) return;
 
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(rows.map((row) => row.value))
-      );
+      const current = workloadSchema.safeParse(rows.map((row) => row.value));
+      if (current.success) localStorage.setItem(STORAGE_KEY, JSON.stringify(current.data));
     } catch {
       // The calculator can work without local storage.
     }
@@ -153,10 +154,11 @@ export default function WorkloadForm() {
   function addRow() {
     if (rows.length >= 20) return;
 
+    const id = newRowId();
     setRows((previous) => [
       ...previous,
       {
-        id: crypto.randomUUID(),
+        id,
         value: { ...DEFAULT_WORKLOAD },
       },
     ]);
@@ -182,20 +184,17 @@ export default function WorkloadForm() {
     try {
       const workloads = rows.map((row) => row.value);
 
-      const validation = workloadSchema.safeParse(workloads);
+      const validation = validateWorkloadDraft(workloads);
 
       if (!validation.success) {
-        setError(
-          validation.error.issues[0]?.message ??
-            "Please check your workload values."
-        );
+        setError(validation.message);
 
         setReport(null);
         return;
       }
 
       const snapshot = await loadPrices();
-      const result = generateReport(validation.data, snapshot.models);
+      const result = generateReport(validation.workloads, snapshot.models);
       setPriceStatus(snapshot.status);
 
       setReport(result);
@@ -228,7 +227,7 @@ export default function WorkloadForm() {
     <div className="space-y-8">
 
       <IntakePanel providers={PROVIDERS} disabled={!loaded || calculating} apply={lines=>{
-        setRows(lines.map(value=>({id:crypto.randomUUID(),value})));
+        setRows(lines.map(value=>({id:newRowId(),value})));
         setReport(null);
         setError("");
       }}/>
