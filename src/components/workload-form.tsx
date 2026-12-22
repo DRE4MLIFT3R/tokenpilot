@@ -9,13 +9,13 @@ import { validateWorkloadDraft } from "@/lib/workload-review";
 
 import {
   Plus,
-  
+
   TrendingDown,
   Wallet,
   Sparkles,
   ChartColumn,
-  
-  
+
+
 } from "lucide-react";
 
 import { WorkloadEditor } from "./workload-editor";
@@ -235,8 +235,9 @@ export default function WorkloadForm() {
         setError("");
       }}/>
       {/* WORKLOAD FORM */}
-      <div className="tp-config">
-        <h2>Configure your workload</h2>
+      <div id="manual-workload-form" className="tp-config scroll-mt-8">
+        <h2>Manual Workload Form</h2>
+        <p>Enter workload details here whenever you prefer not to use AI intake.</p>
         <p>Enter monthly request volume and average tokens per request.</p>
         <form aria-busy={calculating} onSubmit={event => {
           event.preventDefault();

@@ -5,6 +5,7 @@ import {
   intakeRequestSchema,
   validateIntakeResponse,
   type IntakeResponse,
+  MAX_INPUT_CHARS,
 } from "./intake-schema";
 
 import {
@@ -53,7 +54,7 @@ export async function extractWorkload(
     return {
       success: false,
       code: "INVALID_INPUT",
-      message: "Enter a description of 10 to 4000 characters.",
+      message: `Enter a description of 10 to ${MAX_INPUT_CHARS.toLocaleString()} characters.`,
       fallback: "manual",
     };
   }
@@ -115,13 +116,16 @@ export async function extractWorkload(
       };
     }
 
-    if (result.data.workloads.length === 0) {
+    if (
+      result.data.workloads.length === 0 &&
+      result.data.clarifyingQuestions.length === 0
+    ) {
       return {
         success: false,
         code: "INCOMPLETE_WORKLOAD",
         message:
-          "Not enough information to identify a workload. " +
-          "Add more details or use the manual form.",
+          "We couldn't identify a workload from that description. " +
+          "Please use the Manual Workload Form below to enter your details.",
         fallback: "manual",
       };
     }
@@ -157,7 +161,10 @@ export async function extractWorkload(
       };
     }
 
-    // Handle other provider failures.
+    // Handle other provider failures without exposing credentials or prompt contents.
+    console.error("[TokenPilot Gemini] non-HTTP provider failure", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     return {
       success: false,
       code: "PROVIDER_ERROR",

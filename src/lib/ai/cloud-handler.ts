@@ -1,4 +1,3 @@
-﻿
 import {
   extractWorkload,
   ProviderRequestError,
@@ -7,6 +6,10 @@ import {
 import { intakeRequestSchema } from "./intake-schema";
 import { getClientIP } from "../security/client-ip";
 import { reserveAIRequest } from "../security/ai-guard";
+
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_ENDPOINT =
+  `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 function fail(status: number, message: string) {
   return Response.json(
@@ -34,29 +37,22 @@ async function limited(
     throw new Error("Missing response body.");
   }
 
-  const decoder = new TextDecoder("utf-8", {
-    fatal: true,
-  });
-
+  const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0;
   let text = "";
 
   try {
     while (true) {
       const { done, value } = await reader.read();
-
       if (done) break;
 
       size += value.length;
-
       if (size > max) {
         await reader.cancel();
         throw new Error("Body size limit exceeded.");
       }
 
-      text += decoder.decode(value, {
-        stream: true,
-      });
+      text += decoder.decode(value, { stream: true });
     }
 
     return JSON.parse(text + decoder.decode());
@@ -66,8 +62,6 @@ async function limited(
 }
 
 export async function handleIntake(req: Request) {
-  // Validate content type.
-
   if (
     req.headers
       .get("content-type")
@@ -78,68 +72,40 @@ export async function handleIntake(req: Request) {
     return fail(415, "Send JSON.");
   }
 
-  // Validate request body.
-
   const input = intakeRequestSchema.safeParse(
     await limited(req.body, 26000).catch(() => null),
   );
 
   if (!input.success) {
-    return fail(
-      400,
-      "Describe your workload in 10â€“4,000 characters.",
-    );
+    return fail(400, "Describe your workload in 10 to 4,000 characters.");
   }
 
-  // Read server-side configuration.
-
-  const {
-    AI_CHAT_URL: url,
-    AI_CHAT_KEY: key,
-    AI_CHAT_MODEL: model,
-    AI_FREE_ONLY,
-    AI_MAX_REQUEST_MICROUSD,
-  } = process.env;
-
+  // The developer only needs to add GEMINI_API_KEY. Existing Supabase,
+  // IP-hash and request-budget settings continue to protect the endpoint.
+  const key = process.env.GEMINI_API_KEY;
+  const { AI_FREE_ONLY, AI_MAX_REQUEST_MICROUSD } = process.env;
   const cost = Number(AI_MAX_REQUEST_MICROUSD);
-
-  // Fail closed when configuration is unavailable.
 
   if (
     AI_FREE_ONLY !== "true" ||
-    !url ||
     !key ||
-    !model ||
     !Number.isSafeInteger(cost) ||
     cost < 1 ||
-    cost > 5000000 ||
-    !/^https:\/\/[a-z0-9.-]+\/[a-zA-Z0-9._/-]+$/.test(url)
+    cost > 5_000_000
   ) {
     return fail(
       503,
-      "Cloud analysis is off. Use the manual form or try the example.",
+      "Gemini analysis is not configured. Use the manual form or try the example.",
     );
   }
-
-  // Verify client IP.
 
   const ip = getClientIP(req);
-
   if (!ip) {
-    return fail(
-      503,
-      "Client verification unavailable. Use the manual form.",
-    );
+    return fail(503, "Client verification unavailable. Use the manual form.");
   }
 
-  // Reserve budget before making an AI request.
-
   const reservation = await reserveAIRequest(ip, cost);
-
-  if (
-    !reservation.allowed ||
-    reservation.reason !== "OK"
-  ) {
+  if (!reservation.allowed || reservation.reason !== "OK") {
     const limitedByQuota = [
       "MINUTE_LIMIT",
       "DAILY_IP_LIMIT",
@@ -147,86 +113,76 @@ export async function handleIntake(req: Request) {
     ].includes(reservation.reason);
 
     return limitedByQuota
-      ? fail(
-          429,
-          "Usage limit reached. Try later or use the manual form.",
-        )
-      : fail(
-          503,
-          "Usage checks unavailable. Use the manual form.",
-        );
+      ? fail(429, "Usage limit reached. Try later or use the manual form.")
+      : fail(503, "Usage checks unavailable. Use the manual form.");
   }
 
-  // Extract structured workload information.
-
   const result = await extractWorkload(input.data, {
-    name: "cloud",
-    model,
+    name: "gemini",
+    model: GEMINI_MODEL,
 
-    async generate({
-      signal,
-      systemPrompt,
-      userPrompt,
-    }) {
-      const res = await fetch(url, {
+    async generate({ signal, systemPrompt, userPrompt }) {
+      const res = await fetch(GEMINI_ENDPOINT, {
         method: "POST",
         redirect: "error",
         cache: "no-store",
         signal,
-
         headers: {
-          Authorization: "Bearer " + key,
+          "x-goog-api-key": key,
           "Content-Type": "application/json",
         },
-
         body: JSON.stringify({
-          model,
-          max_tokens: 4096,
-
-          response_format: {
-            type: "json_object",
+          systemInstruction: {
+            parts: [{ text: systemPrompt }],
           },
-
-          messages: [
-            {
-              role: "system",
-              content: systemPrompt,
-            },
-            {
-              role: "user",
-              content: userPrompt,
-            },
-          ],
+          contents: [{
+            role: "user",
+            parts: [{ text: userPrompt }],
+          }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            maxOutputTokens: 4096,
+            temperature: 0.1,
+          },
         }),
       });
 
-      // Preserve provider HTTP error status.
-
       if (!res.ok) {
-        await res.body?.cancel().catch(() => {});
-        throw new ProviderRequestError(res.status);
-      }
+        const status = res.status;
+        const errorPayload = await res.json().catch(() => null) as
+          | { error?: { status?: unknown } }
+          | null;
+        const providerCode =
+          typeof errorPayload?.error?.status === "string"
+            ? errorPayload.error.status.slice(0, 80)
+            : "UNKNOWN";
 
-      // Validate provider response.
+        console.error("[TokenPilot Gemini] upstream request failed", {
+          status,
+          providerCode,
+        });
+
+        throw new ProviderRequestError(status);
+      }
 
       const payload = await limited(res.body, 150000);
-
-      const choice = payload?.choices?.[0];
+      const candidate = payload?.candidates?.[0];
+      const text = candidate?.content?.parts
+        ?.map((part: { text?: unknown }) => part.text)
+        .filter((part: unknown): part is string => typeof part === "string")
+        .join("");
 
       if (
-        choice?.finish_reason !== "stop" ||
-        typeof choice.message?.content !== "string"
+        candidate?.finishReason !== "STOP" ||
+        typeof text !== "string" ||
+        text.length === 0
       ) {
-        throw new Error(
-          "Incomplete or invalid provider response.",
-        );
+        throw new Error("Incomplete or invalid Gemini response.");
       }
 
-      return choice.message.content;
+      return text;
     },
   });
-
-  // Return manual fallback when extraction fails.
 
   if (!result.success) {
     return fail(
@@ -241,18 +197,8 @@ export async function handleIntake(req: Request) {
     );
   }
 
-  // Return validated workloads for user review.
-
   return Response.json(
-    {
-      success: true,
-      data: result.data,
-    },
-    {
-      headers: {
-        "Cache-Control": "no-store",
-      },
-    },
+    { success: true, data: result.data },
+    { headers: { "Cache-Control": "no-store" } },
   );
 }
-

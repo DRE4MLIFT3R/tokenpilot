@@ -1,3 +1,4 @@
+
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
@@ -30,12 +31,23 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (keep real secrets private)
 .env*
+!.env.example
 
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
+
+# Local backups and extracted update bundles
+/.tokenpilot-backups/
+/.gemini-update-backup-*/
+/GeminiPatch/
+/GeminiModelFix/
+/ConversationalIntakeUpdate/
+
+# Local archive/build artifacts
+*.rar
+*.zip

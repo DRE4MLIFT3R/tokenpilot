@@ -37,6 +37,7 @@ const extraction: IntakeResponse["workloads"][number] = {
 export function intakeExample(kind: "single" | "multiple" = "single"): IntakeResponse {
   return structuredClone({
     workloads: kind === "single" ? [support] : [support, extraction],
+    clarifyingQuestions: [],
     warnings: ["Illustrative example. Review the assumptions before calculating."],
   });
 }

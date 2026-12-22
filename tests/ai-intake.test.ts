@@ -109,7 +109,7 @@ describe("AI Intake Engine", () => {
     const provider = mockProvider(validResponse);
 
     const result = await extractWorkload(
-      { description: "a".repeat(4001) },
+      { description: "a".repeat(8001) },
       provider
     );
 
@@ -221,7 +221,26 @@ describe("AI Intake Engine", () => {
     });
   });
 
-  it("handles incomplete workload descriptions", async () => {
+  it("asks a follow-up question instead of failing when usage volume is missing", async () => {
+    const result = await extractWorkload(
+      input,
+      mockProvider({
+        workloads: [],
+        clarifyingQuestions: [
+          "Roughly how many people or conversations use this AI each month? A range is fine.",
+        ],
+        warnings: [],
+      })
+    );
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.workloads).toHaveLength(0);
+      expect(result.data.clarifyingQuestions).toHaveLength(1);
+    }
+  });
+
+  it("falls back when the model returns neither a workload nor a clarification question", async () => {
     const result = await extractWorkload(
       input,
       mockProvider({
